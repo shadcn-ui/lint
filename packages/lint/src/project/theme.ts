@@ -9,14 +9,19 @@ import type { ConfigExtension } from "cn/compiler"
 import { normalizeClass, OPACITY_MODIFIER } from "../grammar/classes"
 import { parseColor, type Lab } from "../grammar/colors"
 import { lengthInPx } from "../grammar/lengths"
-import { FONT_SIZES, RADII } from "../grammar/tailwind-theme"
+import {
+  BREAKPOINTS,
+  CONTAINERS,
+  FONT_SIZES,
+  RADII,
+} from "../grammar/tailwind-theme"
 import { projectFor } from "./components-json"
 import { isFile, mtimeOf, TTL } from "./fs"
 import { resolveStylesheetImport } from "./stylesheets"
 import { themeScalesOf } from "./theme-scales"
 import { warnOnce } from "./warn"
 
-export type ScaleKind = "radius" | "text"
+export type ScaleKind = "radius" | "text" | "breakpoint" | "container"
 
 // Each @utility a project declares, by name, holding the CSS properties
 // its body sets.
@@ -697,14 +702,19 @@ function colorsOf(read: ThemeRead) {
 const SCALE_DEFAULTS: Record<ScaleKind, Record<string, string>> = {
   radius: RADII,
   text: FONT_SIZES,
+  breakpoint: BREAKPOINTS,
+  container: CONTAINERS,
 }
 
-// The theme's own --radius-* / --text-* declarations over Tailwind's
-// defaults, in cascade order, the way Tailwind reads them.
+// The theme's own --radius-*, --text-*, --breakpoint-* and --container-*
+// declarations over Tailwind's defaults, in cascade order, the way
+// Tailwind reads them.
 function scaleOf(read: ThemeRead, kind: ScaleKind) {
   read.scales ??= {
     radius: buildScale(read, "radius"),
     text: buildScale(read, "text"),
+    breakpoint: buildScale(read, "breakpoint"),
+    container: buildScale(read, "container"),
   }
   return read.scales[kind]
 }
@@ -750,6 +760,8 @@ function buildScale(read: ThemeRead, kind: ScaleKind) {
 export const DEFAULT_SCALES: Record<ScaleKind, Map<string, number>> = {
   radius: defaultScale("radius"),
   text: defaultScale("text"),
+  breakpoint: defaultScale("breakpoint"),
+  container: defaultScale("container"),
 }
 
 export function colorValuesFor(fromFile: string) {

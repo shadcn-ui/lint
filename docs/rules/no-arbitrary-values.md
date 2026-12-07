@@ -44,8 +44,9 @@ With the default `--spacing` value of 4px, `p-[13px]` has this error:
 ```
 
 The replacement uses the project's spacing unit. Variants, negative
-values, and important markers are preserved. Font sizes and radii use
-Tailwind's defaults plus your theme declarations.
+values, and important markers are preserved. Font sizes, radii,
+breakpoints and container sizes use Tailwind's defaults plus your theme
+declarations.
 
 ### Variants and variables
 
@@ -59,6 +60,22 @@ CSS variables. Neither is an arbitrary value:
 
 An arbitrary property such as `[padding:13px]` is an arbitrary value and
 is checked. Whether a layout allowance covers it depends on its category.
+
+A width variant hardcodes a breakpoint or container size, so it is
+checked too, and the nearest step is suggested:
+
+```tsx
+// Reported. Nearest on the scale: max-lg:hidden (1024px), max-md:hidden (768px).
+<div className="max-[913px]:hidden" />
+
+// Reported. Use "@md:block" instead.
+<div className="@[28rem]:block" />
+```
+
+This covers `min-[…]`, `max-[…]`, `@min-[…]`, `@max-[…]` and `@[…]`,
+with `not-` or a container name. A width variant is a layout value:
+`allow: ["layout"]` allows it on any utility, and so does an entry
+naming the class, such as `"max-[913px]:*"`.
 
 ### Allow an exception
 

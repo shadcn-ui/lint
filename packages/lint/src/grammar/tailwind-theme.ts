@@ -332,6 +332,14 @@ export const RADII: Record<string, string> = {
   "4xl": "2rem",
 }
 
+export const BREAKPOINTS: Record<string, string> = {
+  sm: "40rem",
+  md: "48rem",
+  lg: "64rem",
+  xl: "80rem",
+  "2xl": "96rem",
+}
+
 export const CONTAINERS: Record<string, string> = {
   "3xs": "16rem",
   "2xs": "18rem",

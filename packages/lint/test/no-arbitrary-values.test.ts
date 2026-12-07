@@ -271,6 +271,185 @@ test("an arbitrary layout property follows the layout keyword", () => {
   })
 })
 
+describe("width variants", () => {
+  const at = (className: string) =>
+    `export const A = () => <div className="${className}" />`
+
+  test("a breakpoint or container width is checked like a value", () => {
+    createTester().run("no-arbitrary-values", rule, {
+      valid: [
+        // Selectors, conditions and named widths are not measurements.
+        {
+          filename: PAGE,
+          code: at(
+            "supports-[display:grid]:grid data-[state=open]:flex aria-[sort=ascending]:flex has-[>p]:flex [&_p]:flex [@media(min-width:913px)]:flex max-md:hidden min-md:flex @md:block @max-sm/main:block"
+          ),
+        },
+        // Tailwind generates nothing for these, so they are left to
+        // no-unknown-classes.
+        {
+          filename: PAGE,
+          code: at("group-max-[913px]:hidden peer-min-[437px]:flex"),
+        },
+        // A breakpoint is a layout value whatever the utility styles.
+        {
+          filename: PAGE,
+          code: at("max-[913px]:hidden @min-[221px]:text-sm"),
+          options: [{ allow: ["layout"] }],
+        },
+        {
+          filename: PAGE,
+          code: at("max-[913px]:hidden"),
+          options: [{ allow: ["max-[913px]:*"] }],
+        },
+      ],
+      invalid: [
+        {
+          filename: PAGE,
+          code: at("max-[913px]:hidden min-[437px]:flex @min-[221px]:block"),
+          errors: [
+            {
+              messageId: "arbitraryValueNearScale",
+              data: {
+                className: "max-[913px]:hidden",
+                suggestions: "max-lg:hidden (1024px), max-md:hidden (768px)",
+              },
+            },
+            {
+              messageId: "arbitraryValueNearScale",
+              data: {
+                className: "min-[437px]:flex",
+                suggestions: "min-sm:flex (640px), min-md:flex (768px)",
+              },
+            },
+            {
+              messageId: "arbitraryValueNearScale",
+              data: {
+                className: "@min-[221px]:block",
+                suggestions: "@min-3xs:block (256px), @min-2xs:block (288px)",
+              },
+            },
+          ],
+        },
+        ...[
+          ["max-[48rem]:hidden", "max-md:hidden"],
+          ["md:not-max-[768px]:hidden!", "md:not-max-md:hidden!"],
+          ["@[28rem]:block", "@md:block"],
+          ["@max-[20rem]/sidebar:block", "@max-xs/sidebar:block"],
+        ].map(([className, replacement]) => ({
+          filename: PAGE,
+          code: at(className),
+          errors: [
+            {
+              messageId: "arbitraryValueWithScale",
+              data: { className, replacement },
+              suggestions: [
+                {
+                  messageId: "useScale",
+                  data: { replacement },
+                  output: at(replacement),
+                },
+              ],
+            },
+          ],
+        })),
+        // Not a length, so no step to name; the same as p-[var(--x)].
+        {
+          filename: PAGE,
+          code: at("min-[theme(--breakpoint-md)]:flex"),
+          errors: [
+            {
+              messageId: "arbitraryValue",
+              data: { className: "min-[theme(--breakpoint-md)]:flex" },
+            },
+          ],
+        },
+        // The variant and the utility are two values.
+        {
+          filename: PAGE,
+          code: at("max-[913px]:p-[13px]"),
+          errors: [
+            { messageId: "arbitraryValueNearScale" },
+            {
+              messageId: "arbitraryValueWithScale",
+              data: {
+                className: "max-[913px]:p-[13px]",
+                replacement: "max-[913px]:p-3.25",
+              },
+              suggestions: [
+                {
+                  messageId: "useScale",
+                  output: at("max-[913px]:p-3.25"),
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+  })
+
+  test("the theme's own breakpoints are the scale", () => {
+    const root = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(os.tmpdir(), "lint-breakpoints-"))
+    )
+    try {
+      fs.writeFileSync(
+        path.join(root, "components.json"),
+        JSON.stringify({ tailwind: { css: "app.css" } })
+      )
+      fs.writeFileSync(
+        path.join(root, "app.css"),
+        `@import "tailwindcss";
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 913px;
+}`
+      )
+      const filename = path.join(root, "page.tsx")
+      createTester().run("no-arbitrary-values", rule, {
+        valid: [],
+        invalid: [
+          {
+            filename,
+            code: at("max-[913px]:hidden"),
+            errors: [
+              {
+                messageId: "arbitraryValueWithScale",
+                data: {
+                  className: "max-[913px]:hidden",
+                  replacement: "max-tablet:hidden",
+                },
+                suggestions: [
+                  {
+                    messageId: "useScale",
+                    output: at("max-tablet:hidden"),
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            filename,
+            code: at("max-[768px]:hidden"),
+            errors: [
+              {
+                messageId: "arbitraryValueNearScale",
+                data: {
+                  className: "max-[768px]:hidden",
+                  suggestions: "max-tablet:hidden (913px)",
+                },
+              },
+            ],
+          },
+        ],
+      })
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
 // A density class declared after :root sets --radius only inside it, so
 // the scale comes from :root: lg is 10px and xl 12px, and 8px is on
 // neither. The :root value wins from an imported stylesheet too.
