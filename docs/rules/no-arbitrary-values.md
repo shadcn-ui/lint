@@ -74,8 +74,9 @@ checked too, and the nearest step is suggested:
 
 This covers `min-[…]`, `max-[…]`, `@min-[…]`, `@max-[…]` and `@[…]`,
 with `not-` or a container name. A width variant is a layout value:
-`allow: ["layout"]` allows it on any utility, and so does an entry
-naming the class, such as `"max-[913px]:*"`.
+`allow: ["layout"]` allows it on any utility, as does an entry naming
+the variant, such as `"max-[913px]:*"`. An entry for the utility alone,
+such as `"w-*"`, does not.
 
 ### Allow an exception
 
@@ -169,8 +170,12 @@ See [entry matching](../rules.md#contracts) for class patterns and validation.
 
 - Exact spacing replacements require a px value that is a quarter-step
   multiple of the spacing unit. Other units may produce a general message.
-- Font-size and radius comparisons support px and rem. Values without a
-  supported scale, such as arbitrary shadows, get general guidance.
+- Font-size and radius comparisons support px and rem. Breakpoint
+  comparisons also support em, which a media query reads like rem.
+  Container comparisons support px and rem only: in a container query,
+  em is the container's font size. Other widths, such as `100vw`, and
+  values without a supported scale, such as arbitrary shadows, get
+  general guidance.
 - Color suggestions use resolved light-mode values. Review whether a
   suggested token matches the design.
 - Variable shorthands pass without checking that the variable is declared.

@@ -275,9 +275,14 @@ export const noArbitraryValues = {
           for (const variant of widthVariantsOf(token)) {
             const exemption = policy.decide(site.component, token, true)
             if (exemption.kind === "ok") break
-            const px = lengthInPx(variant.inner.replace(/_/g, " "))
+            // A container query's em is the container's font size, so no
+            // rem step is the same value; zero has no nearest step.
+            const px =
+              variant.scale === "container" && /[\d.]em\b/i.test(variant.inner)
+                ? null
+                : lengthInPx(variant.inner.replace(/_/g, " "))
             const steps =
-              px === null
+              px === null || px <= 0
                 ? []
                 : nearestSteps(px, scaleFor(filename, variant.scale))
             const replacement = steps[0]?.exact

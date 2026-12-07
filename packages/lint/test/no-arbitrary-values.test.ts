@@ -389,6 +389,94 @@ describe("width variants", () => {
     })
   })
 
+  // An entry for the utility does not decide the breakpoint.
+  test("only layout or an entry naming the variant allows it", () => {
+    createTester().run("no-arbitrary-values", rule, {
+      valid: [
+        {
+          filename: PAGE,
+          code: at("max-[913px]:w-full"),
+          options: [{ allow: ["layout"], deny: ["w-*"] }],
+        },
+        // A bare deny exempts everything else, as for a utility.
+        {
+          filename: PAGE,
+          code: at("max-[913px]:hidden"),
+          options: [{ deny: ["p-*"] }],
+        },
+      ],
+      invalid: [
+        {
+          filename: PAGE,
+          code: at("max-[913px]:p-[13px]"),
+          options: [{ allow: ["p-[13px]"] }],
+          errors: [
+            {
+              messageId: "arbitraryValueNearScale",
+              data: {
+                className: "max-[913px]:p-[13px]",
+                suggestions:
+                  "max-lg:p-[13px] (1024px), max-md:p-[13px] (768px)",
+              },
+            },
+          ],
+        },
+        {
+          filename: PAGE,
+          code: at("max-[913px]:w-full"),
+          options: [{ allow: ["w-*"] }],
+          errors: [{ messageId: "arbitraryValueNearScale" }],
+        },
+        {
+          filename: PAGE,
+          code: at("max-[913px]:w-full"),
+          options: [{ allow: ["layout"], deny: ["max-[913px]:*"] }],
+          errors: [{ messageId: "arbitraryValueNearScale" }],
+        },
+      ],
+    })
+  })
+
+  // In a container query em is the container's font size, so no rem
+  // step is the same value. Zero has no nearest breakpoint.
+  test("a width with no equivalent step gets the general message", () => {
+    createTester().run("no-arbitrary-values", rule, {
+      valid: [],
+      invalid: ["@[28em]:block", "@max-[20em]:block", "min-[0px]:flex"].map(
+        (className) => ({
+          filename: PAGE,
+          code: at(className),
+          errors: [{ messageId: "arbitraryValue", data: { className } }],
+        })
+      ),
+    })
+  })
+
+  // In a media query em is the initial font size, as rem is.
+  test("a media query em is on the scale", () => {
+    createTester().run("no-arbitrary-values", rule, {
+      valid: [],
+      invalid: [
+        {
+          filename: PAGE,
+          code: at("min-[48em]:flex"),
+          errors: [
+            {
+              messageId: "arbitraryValueWithScale",
+              data: {
+                className: "min-[48em]:flex",
+                replacement: "min-md:flex",
+              },
+              suggestions: [
+                { messageId: "useScale", output: at("min-md:flex") },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+  })
+
   test("the theme's own breakpoints are the scale", () => {
     const root = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), "lint-breakpoints-"))

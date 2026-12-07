@@ -91,7 +91,8 @@ function stripModifier(base: string, classifier: Classifier) {
 }
 
 // A width variant (max-[913px]:) is a layout value whatever its utility
-// styles, so the utility's group and category do not decide it.
+// styles. Its entries are matched against the whole class, so only
+// `layout`, `*` or an entry naming the variant decides it.
 function matches(
   set: EntrySet,
   token: string,
@@ -100,14 +101,17 @@ function matches(
 ) {
   if (!set.source.length) return false
   if (widthVariant) {
-    if (set.layout) return true
-  } else {
-    const group = classifier.groupOf(token)
-    if (group && set.groups.has(group)) return true
-    const category = categoryOf(group)
-    if (category && set.categories.has(category)) return true
-    if (!category && set.layout && (group || isMarkerClass(token))) return true
+    return (
+      set.layout ||
+      set.basePatterns.some((re) => re.test(token)) ||
+      set.fullPatterns.some((re) => re.test(token))
+    )
   }
+  const group = classifier.groupOf(token)
+  if (group && set.groups.has(group)) return true
+  const category = categoryOf(group)
+  if (category && set.categories.has(category)) return true
+  if (!category && set.layout && (group || isMarkerClass(token))) return true
   const base = stripModifier(normalizeClass(token), classifier)
   if (set.basePatterns.some((re) => re.test(base))) return true
   if (set.fullPatterns.some((re) => re.test(token))) return true
