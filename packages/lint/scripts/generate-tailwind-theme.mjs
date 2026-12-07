@@ -1,6 +1,7 @@
 // Regenerates src/grammar/tailwind-theme.ts from the tailwindcss package
 // installed next to this file: the default palette and the font-size,
-// radius and container scales, as the raw CSS values theme.css declares.
+// radius, breakpoint and container scales, as the raw CSS values
+// theme.css declares.
 // The rules use them to name the nearest token for a raw color or an
 // off-scale length. Run with: node scripts/generate-tailwind-theme.mjs
 // test/generated.test.ts renders the same text and fails when the
@@ -26,6 +27,7 @@ export function render() {
   const colors = {}
   const text = {}
   const radius = {}
+  const breakpoint = {}
   const container = {}
   let spacing = "0.25rem"
 
@@ -35,6 +37,8 @@ export function render() {
     else if (name.startsWith("text-") && !name.includes("--"))
       text[name.slice(5)] = value.trim()
     else if (name.startsWith("radius-")) radius[name.slice(7)] = value.trim()
+    else if (name.startsWith("breakpoint-"))
+      breakpoint[name.slice(11)] = value.trim()
     else if (name.startsWith("container-"))
       container[name.slice(10)] = value.trim()
     else if (name === "spacing") spacing = value.trim()
@@ -49,6 +53,7 @@ export function render() {
       colors: Object.keys(colors).length,
       text: Object.keys(text).length,
       radius: Object.keys(radius).length,
+      breakpoint: Object.keys(breakpoint).length,
       container: Object.keys(container).length,
     },
     source: `// Generated from tailwindcss@${pkg.version} by scripts/generate-tailwind-theme.mjs.
@@ -62,6 +67,7 @@ export const SPACING = ${JSON.stringify(spacing)}
 ${emit("PALETTE", colors)}
 ${emit("FONT_SIZES", text)}
 ${emit("RADII", radius)}
+${emit("BREAKPOINTS", breakpoint)}
 ${emit("CONTAINERS", container)}`,
   }
 }
@@ -73,6 +79,6 @@ if (
   const { source, counts } = render()
   fs.writeFileSync(TARGET, source)
   console.log(
-    `wrote ${path.relative(process.cwd(), TARGET)}: ${counts.colors} colors, ${counts.text} font sizes, ${counts.radius} radii, ${counts.container} containers`
+    `wrote ${path.relative(process.cwd(), TARGET)}: ${counts.colors} colors, ${counts.text} font sizes, ${counts.radius} radii, ${counts.breakpoint} breakpoints, ${counts.container} containers`
   )
 }

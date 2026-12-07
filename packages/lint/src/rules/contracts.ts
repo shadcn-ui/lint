@@ -90,8 +90,23 @@ function stripModifier(base: string, classifier: Classifier) {
   return base.replace(/\/[\w.%]+$/, "")
 }
 
-function matches(set: EntrySet, token: string, classifier: Classifier) {
+// A width variant (max-[913px]:) is a layout value whatever its utility
+// styles. Its entries are matched against the whole class, so only
+// `layout`, `*` or an entry naming the variant decides it.
+function matches(
+  set: EntrySet,
+  token: string,
+  classifier: Classifier,
+  widthVariant = false
+) {
   if (!set.source.length) return false
+  if (widthVariant) {
+    return (
+      set.layout ||
+      set.basePatterns.some((re) => re.test(token)) ||
+      set.fullPatterns.some((re) => re.test(token))
+    )
+  }
   const group = classifier.groupOf(token)
   if (group && set.groups.has(group)) return true
   const category = categoryOf(group)
@@ -377,32 +392,43 @@ function buildContracts(
   }
 
   // A class on no recognized component takes the top-level policy.
-  const decide = (component: string | null, token: string): Verdict => {
-    const key = `${component ?? ""}\u0000${token}`
+  const decide = (
+    component: string | null,
+    token: string,
+    widthVariant = false
+  ): Verdict => {
+    const key = `${component ?? ""}\u0000${token}\u0000${widthVariant}`
     const known = verdicts.get(key)
     if (known) return known
     if (verdicts.size > 50_000) verdicts.clear()
-    const verdict = decideUncached(component, token)
+    const verdict = decideUncached(component, token, widthVariant)
     verdicts.set(key, verdict)
     return verdict
   }
 
-  const decideUncached = (component: string | null, token: string): Verdict => {
+  const decideUncached = (
+    component: string | null,
+    token: string,
+    widthVariant: boolean
+  ): Verdict => {
     const policy = component === null ? baseline : policyFor(component)
     const group = classifier.groupOf(token)
     // A marker (group/name, peer) is layout; a name the grammar cannot
     // classify is neither layout nor appearance.
-    const category =
-      group || isMarkerClass(token)
+    const category = widthVariant
+      ? "layout"
+      : group || isMarkerClass(token)
         ? (categoryOf(group) ?? "layout")
         : "unclassified"
     const words = (table: typeof policy.message) =>
       table ? (table[category] ?? table.default ?? null) : null
     const message = words(policy.message) ?? words(baseline.message)
-    if (matches(policy.deny, token, classifier)) {
+    if (matches(policy.deny, token, classifier, widthVariant)) {
       return { kind: "denied", entries: policy.deny.source, category, message }
     }
-    if (matches(policy.allow, token, classifier)) return { kind: "ok" }
+    if (matches(policy.allow, token, classifier, widthVariant)) {
+      return { kind: "ok" }
+    }
     return {
       kind: "not-allowed",
       entries: policy.allow.source,

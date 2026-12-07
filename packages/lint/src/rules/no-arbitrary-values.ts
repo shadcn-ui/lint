@@ -117,6 +117,42 @@ export function scaleEquivalent(token: string, unitPx: number | null = 4) {
   return `${prefix}${leading}${negative}${utility}-${steps}${trailing}`
 }
 
+// max-[913px]:, not-min-[40rem]:, @min-[221px]/sidebar:, @[221px]:.
+// Tailwind generates nothing for the group-, peer- and in- forms.
+const WIDTH_VARIANT =
+  /^(not-)?(max-|min-|@max-|@min-|@)\[([^\]]+)\](\/[\w-]+)?$/
+
+// Each variant of a class that hardcodes a breakpoint or container width,
+// with the class rebuilt around a named step in its place.
+function widthVariantsOf(token: string) {
+  if (!token.includes("[")) return []
+  const { variants, base } = splitVariants(token)
+  const found: {
+    scale: "breakpoint" | "container"
+    inner: string
+    withName: (name: string) => string
+  }[] = []
+  variants.forEach((variant, index) => {
+    const match = variant.match(WIDTH_VARIANT)
+    if (!match) return
+    const [, not = "", prefix, inner, modifier = ""] = match
+    const container = prefix.startsWith("@")
+    if (modifier && !container) return
+    found.push({
+      scale: container ? "container" : "breakpoint",
+      inner,
+      withName: (name) =>
+        [
+          ...variants.slice(0, index),
+          `${not}${prefix}${name}${modifier}`,
+          ...variants.slice(index + 1),
+          base,
+        ].join(":"),
+    })
+  })
+  return found
+}
+
 const MESSAGES = {
   arbitraryValue:
     '"{{className}}" hardcodes an off-token value. Use a theme token or scale value instead.',
@@ -175,6 +211,51 @@ export const noArbitraryValues = {
     let file: string | undefined
     let unitPx: number | null | undefined
 
+    const themeFile = () => {
+      if (file === undefined) {
+        const css = themeFileFor(filename)
+        file = css ? displayPath(css, context) : "your theme CSS"
+      }
+      return file
+    }
+
+    const emitValue = (
+      node: any,
+      component: string | null,
+      token: string,
+      replacement: string | null,
+      near: string | null,
+      exemption: { message: string | null }
+    ) =>
+      emit(
+        {
+          node,
+          messageId: replacement
+            ? "arbitraryValueWithScale"
+            : near
+              ? "arbitraryValueNearScale"
+              : "arbitraryValue",
+          data: {
+            className: token,
+            component: component ?? "",
+            replacement: replacement ?? "",
+            suggestions: near ?? "",
+            file: themeFile(),
+          },
+          suggest: replacement
+            ? classSuggestions(
+                node,
+                context,
+                token,
+                [replacement],
+                "useScale",
+                "replacement"
+              )
+            : undefined,
+        },
+        exemption.message
+      )
+
     // Null when the theme's values cannot be read.
     const colorSuggestions = (
       token: string,
@@ -191,15 +272,31 @@ export const noArbitraryValues = {
     return classSiteVisitors(context, options, (site) => {
       for (const { value, node } of site.vocabularyStrings) {
         for (const token of splitClasses(value)) {
+          for (const variant of widthVariantsOf(token)) {
+            const exemption = policy.decide(site.component, token, true)
+            if (exemption.kind === "ok") break
+            // A container query's em is the container's font size, so no
+            // rem step is the same value; zero has no nearest step.
+            const px =
+              variant.scale === "container" && /[\d.]em\b/i.test(variant.inner)
+                ? null
+                : lengthInPx(variant.inner.replace(/_/g, " "))
+            const steps =
+              px === null || px <= 0
+                ? []
+                : nearestSteps(px, scaleFor(filename, variant.scale))
+            const replacement = steps[0]?.exact
+              ? variant.withName(steps[0].name)
+              : null
+            const near =
+              !replacement && steps.length
+                ? formatSteps(steps, variant.withName)
+                : null
+            emitValue(node, site.component, token, replacement, near, exemption)
+          }
           if (!isArbitraryValue(token)) continue
           const exemption = policy.decide(site.component, token)
           if (exemption.kind === "ok") continue
-          if (file === undefined) {
-            const themeFile = themeFileFor(filename)
-            file = themeFile
-              ? displayPath(themeFile, context)
-              : "your theme CSS"
-          }
           const group = groupOf(token)
           const category = categoryOf(group)
           const parts = splitArbitrary(token)
@@ -218,7 +315,7 @@ export const noArbitraryValues = {
                     component: site.component ?? "",
                     suggestions: suggestions.join(", "),
                     tokens: listTokens(colorTokensFor(filename) ?? new Set()),
-                    file,
+                    file: themeFile(),
                   },
                   suggest: classSuggestions(
                     node,
@@ -256,34 +353,7 @@ export const noArbitraryValues = {
             else if (steps.length) near = formatSteps(steps, toClass)
           }
 
-          emit(
-            {
-              node,
-              messageId: replacement
-                ? "arbitraryValueWithScale"
-                : near
-                  ? "arbitraryValueNearScale"
-                  : "arbitraryValue",
-              data: {
-                className: token,
-                component: site.component ?? "",
-                replacement: replacement ?? "",
-                suggestions: near ?? "",
-                file,
-              },
-              suggest: replacement
-                ? classSuggestions(
-                    node,
-                    context,
-                    token,
-                    [replacement],
-                    "useScale",
-                    "replacement"
-                  )
-                : undefined,
-            },
-            exemption.message
-          )
+          emitValue(node, site.component, token, replacement, near, exemption)
         }
       }
     })

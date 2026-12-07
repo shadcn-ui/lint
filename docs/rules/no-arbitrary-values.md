@@ -44,8 +44,9 @@ With the default `--spacing` value of 4px, `p-[13px]` has this error:
 ```
 
 The replacement uses the project's spacing unit. Variants, negative
-values, and important markers are preserved. Font sizes and radii use
-Tailwind's defaults plus your theme declarations.
+values, and important markers are preserved. Font sizes, radii,
+breakpoints and container sizes use Tailwind's defaults plus your theme
+declarations.
 
 ### Variants and variables
 
@@ -59,6 +60,23 @@ CSS variables. Neither is an arbitrary value:
 
 An arbitrary property such as `[padding:13px]` is an arbitrary value and
 is checked. Whether a layout allowance covers it depends on its category.
+
+A width variant hardcodes a breakpoint or container size, so it is
+checked too, and the nearest step is suggested:
+
+```tsx
+// Reported. Nearest on the scale: max-lg:hidden (1024px), max-md:hidden (768px).
+<div className="max-[913px]:hidden" />
+
+// Reported. Use "@md:block" instead.
+<div className="@[28rem]:block" />
+```
+
+This covers `min-[…]`, `max-[…]`, `@min-[…]`, `@max-[…]` and `@[…]`,
+with `not-` or a container name. A width variant is a layout value:
+`allow: ["layout"]` allows it on any utility, as does an entry naming
+the variant, such as `"max-[913px]:*"`. An entry for the utility alone,
+such as `"w-*"`, does not.
 
 ### Allow an exception
 
@@ -152,8 +170,12 @@ See [entry matching](../rules.md#contracts) for class patterns and validation.
 
 - Exact spacing replacements require a px value that is a quarter-step
   multiple of the spacing unit. Other units may produce a general message.
-- Font-size and radius comparisons support px and rem. Values without a
-  supported scale, such as arbitrary shadows, get general guidance.
+- Font-size and radius comparisons support px and rem. Breakpoint
+  comparisons also support em, which a media query reads like rem.
+  Container comparisons support px and rem only: in a container query,
+  em is the container's font size. Other widths, such as `100vw`, and
+  values without a supported scale, such as arbitrary shadows, get
+  general guidance.
 - Color suggestions use resolved light-mode values. Review whether a
   suggested token matches the design.
 - Variable shorthands pass without checking that the variable is declared.
