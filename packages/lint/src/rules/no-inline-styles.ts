@@ -183,10 +183,23 @@ function compilePropertyPolicy(options: {
 function carriesRawColor(
   node: any,
   context: any,
-  seen = new Set<any>()
+  seen = new Set<any>(),
+  checked = new Map<any, number>()
 ): boolean {
   node = unwrap(node)
   if (!node) return false
+  const follow = (ident: any) => {
+    const resolved = resolveIdentifier(ident, context, seen)
+    if (!resolved) return false
+    const depth = seen.size
+    const minDepth = checked.get(resolved.variable)
+    if (minDepth !== undefined && minDepth <= depth) return false
+    seen.add(resolved.variable)
+    const found = carriesRawColor(resolved.init, context, seen, checked)
+    seen.delete(resolved.variable)
+    if (!found) checked.set(resolved.variable, depth)
+    return found
+  }
   switch (node.type) {
     case "Literal":
       return typeof node.value === "string" && hasRawColor(node.value)
@@ -197,32 +210,30 @@ function carriesRawColor(
       )
     case "ConditionalExpression":
       return (
-        carriesRawColor(node.consequent, context, seen) ||
-        carriesRawColor(node.alternate, context, seen)
+        carriesRawColor(node.consequent, context, seen, checked) ||
+        carriesRawColor(node.alternate, context, seen, checked)
       )
     case "LogicalExpression":
       return (
-        carriesRawColor(node.left, context, seen) ||
-        carriesRawColor(node.right, context, seen)
+        carriesRawColor(node.left, context, seen, checked) ||
+        carriesRawColor(node.right, context, seen, checked)
       )
     case "ObjectExpression":
       return node.properties.some(
         (p: any) =>
-          p.type === "Property" && carriesRawColor(p.value, context, seen)
+          p.type === "Property" &&
+          carriesRawColor(p.value, context, seen, checked)
       )
     case "ArrayExpression":
-      return node.elements.some((el: any) => carriesRawColor(el, context, seen))
-    case "Identifier": {
-      const init = resolveIdentifier(node, context, seen)?.init
-      return init ? carriesRawColor(init, context, seen) : false
-    }
-    case "MemberExpression": {
-      if (node.object?.type === "Identifier") {
-        const init = resolveIdentifier(node.object, context, seen)?.init
-        return init ? carriesRawColor(init, context, seen) : false
-      }
-      return carriesRawColor(node.object, context, seen)
-    }
+      return node.elements.some((el: any) =>
+        carriesRawColor(el, context, seen, checked)
+      )
+    case "Identifier":
+      return follow(node)
+    case "MemberExpression":
+      return node.object?.type === "Identifier"
+        ? follow(node.object)
+        : carriesRawColor(node.object, context, seen, checked)
     default:
       return false
   }

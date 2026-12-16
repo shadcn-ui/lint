@@ -212,3 +212,87 @@ describe("allow", () => {
     })
   })
 })
+
+describe("custom property value resolution", () => {
+  test("cycles and shared branches terminate without missing reachable colors", () => {
+    const diamond = Array.from(
+      { length: 35 },
+      (_, i) => `const v${i + 1} = on ? v${i} : v${i}`
+    ).join("\n")
+    const siblings = Array.from(
+      { length: 70 },
+      (_, i) => `const s${i} = "var(--token-${i})"`
+    ).join("\n")
+    const siblingRefs = Array.from({ length: 70 }, (_, i) => `s${i}`).join(", ")
+    const deepChain = Array.from(
+      { length: 63 },
+      (_, i) => `const c${i + 1} = c${i}`
+    ).join("\n")
+
+    tester.run("no-inline-styles", noInlineStyles as any, {
+      valid: [
+        // Direct and member-expression cycles stop without overflowing.
+        {
+          code: [
+            "const a: any = b",
+            "const b: any = a",
+            "const c: any = { d: c.d }",
+            'export const A = () => <div style={{ "--a": a, "--c": c.d }} />',
+          ].join("\n"),
+        },
+        // Shared diamond DAG does not blow up exponentially.
+        {
+          code: [
+            'const v0 = "var(--color-primary)"',
+            "export const A = ({ on }: { on: boolean }) => {",
+            diamond,
+            '  return <div style={{ "--ring": v35 }} />',
+            "}",
+          ].join("\n"),
+        },
+      ],
+      invalid: [
+        // A reachable raw color after shared branches is still reported.
+        {
+          code: [
+            'const v0 = "var(--color-primary)"',
+            "export const A = ({ on }: { on: boolean }) => {",
+            diamond,
+            '  return <div style={{ "--ring": on ? v35 : "#ff0000" }} />',
+            "}",
+          ].join("\n"),
+          errors: [{ messageId: "customPropColor" }],
+        },
+        // Sibling variables do not exhaust the depth limit before a raw color.
+        {
+          code: [
+            siblings,
+            'const raw = "#ff0000"',
+            `const palette = [${siblingRefs}, raw]`,
+            'export const A = ({ i }: { i: number }) => <div style={{ "--ring": palette[i] }} />',
+          ].join("\n"),
+          errors: [{ messageId: "customPropColor" }],
+        },
+        // A cycle on one branch does not hide a raw color on a sibling branch.
+        {
+          code: [
+            "const a: any = b",
+            "const b: any = a",
+            'export const A = ({ on }: { on: boolean }) => <div style={{ "--ring": on ? a : "#ff0000" }} />',
+          ].join("\n"),
+          errors: [{ messageId: "customPropColor" }],
+        },
+        // A variable cut off at the 64-hop limit is revisited at a shallower depth.
+        {
+          code: [
+            'const raw = "#ff0000"',
+            "const c0 = raw",
+            deepChain,
+            'export const A = ({ on }: { on: boolean }) => <div style={{ "--ring": on ? c63 : c0 }} />',
+          ].join("\n"),
+          errors: [{ messageId: "customPropColor" }],
+        },
+      ],
+    })
+  })
+})
