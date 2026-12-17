@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 
 import { noArbitraryValues } from "../src/rules/no-arbitrary-values"
 import { noRawColors } from "../src/rules/no-raw-colors"
+import { noUnknownClasses } from "../src/rules/no-unknown-classes"
 import { attributeNameOf, isClassAttribute } from "../src/sites/collect"
 import { createTester, PAGE } from "./helpers"
 
@@ -25,6 +26,31 @@ describe("class:list", () => {
         },
       })
     ).toBe("class:list")
+  })
+
+  test("checks keys of a top-level object as class names", () => {
+    tester.run("no-unknown-classes", noUnknownClasses as any, {
+      valid: [],
+      invalid: [
+        {
+          filename: PAGE,
+          code: `export const A = ({ h }) => <li class:list={{ "pl-toc-chlid": h.depth === 3 }} />`,
+          errors: [{ messageId: "unknownClass" }],
+        },
+      ],
+    })
+  })
+
+  test("treats top-level object values as conditions, not class names", () => {
+    tester.run("no-raw-colors", noRawColors as any, {
+      valid: [
+        {
+          filename: PAGE,
+          code: `export const A = () => <li class:list={{ flex: "bg-red-500" }} />`,
+        },
+      ],
+      invalid: [],
+    })
   })
 
   test("strings, arrays and objects reach the class rules", () => {
