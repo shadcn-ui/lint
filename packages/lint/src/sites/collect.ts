@@ -1421,9 +1421,11 @@ export function classSiteVisitors(
     resolved: ResolvedElement | null,
     element: any = null
   ): ClassSite => {
-    // Markup's own `class` takes an object the way clsx does, keys as
-    // classes. Anywhere else an object is a classNames map.
-    const keyed = reader.classObjects === true && attribute === "class"
+    // Astro's `class:list` and markup's own `class` take an object the way
+    // clsx does, keys as classes. Anywhere else an object is a classNames map.
+    const keyed =
+      attribute === "class:list" ||
+      (reader.classObjects === true && attribute === "class")
     const classes =
       value && !keyed
         ? collectFromValue(value, context, collectOptions)
