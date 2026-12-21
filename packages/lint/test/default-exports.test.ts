@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test } from "vitest"
 
 import { componentsFor } from "../src/project/components"
 import { resetFsMemo } from "../src/project/fs"
+import { definingExportOf } from "../src/project/modules"
 
 let root: string
 
@@ -47,4 +48,19 @@ test("a memo-wrapped default export is indexed under its own name", () => {
   expect(index.has("Button")).toBe(true)
   expect(index.files.get("Button")).toBe(button)
   expect(index.has("default")).toBe(false)
+})
+
+test("an Astro component's default export is named after its file", () => {
+  // The Astro compiler writes the default export, so the source has none.
+  const button = write(
+    "components/ui/button.astro",
+    "---\nconst { class: className } = Astro.props\n---\n<button class:list={[className]}><slot /></button>"
+  )
+  const page = write(
+    "app/page.astro",
+    '---\nimport Button from "@/components/ui/button.astro"\n---\n<Button />'
+  )
+  expect(
+    definingExportOf("@/components/ui/button.astro", "default", page)
+  ).toEqual({ file: button, name: "Button" })
 })

@@ -40,6 +40,15 @@ export function isSfc(file: string) {
   return SFC_RE.test(file)
 }
 
+// An Astro component is also its file's default export, which the
+// compiler writes. Its imports live in the frontmatter, not <script>, so
+// it is named like an SFC but parsed as a module.
+const ASTRO_RE = /\.astro$/i
+
+export function isNamedByFile(file: string) {
+  return SFC_RE.test(file) || ASTRO_RE.test(file)
+}
+
 // `card-title.svelte` and `CardTitle.vue` are both CardTitle: an SFC is
 // its file's default export, and the file is the only name it has.
 export function sfcNameOf(file: string) {
