@@ -8,7 +8,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 
 import { memoize, mtimeOf } from "./fs"
-import { isSfc, scriptOf, sfcNameOf } from "./parser"
+import { isNamedByFile, isSfc, scriptOf, sfcNameOf } from "./parser"
 import { packageRoot, resolveFile } from "./resolve"
 
 export type ExportBinding = {
@@ -163,7 +163,7 @@ function parseModule(file: string): ParsedModule {
     module.defaultName = defaultIdentifier[1]
     module.local.add(defaultIdentifier[1])
   }
-  if (module.sfc) module.defaultName = sfcNameOf(file)
+  if (isNamedByFile(file)) module.defaultName = sfcNameOf(file)
   const closeOf = listCloser(source)
   let consumed = 0
   for (const match of source.matchAll(NAMED_RE)) {
