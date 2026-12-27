@@ -10,6 +10,10 @@ describe("no-inline-styles", () => {
     tester.run("no-inline-styles", noInlineStyles as any, {
       valid: [
         { code: `export const A = () => <div className="p-4" />` },
+        { code: `export const A = () => <Toolbar style={"light"} />` },
+        {
+          code: `export const B = ({ dark }) => <Toolbar style={dark ? "dark" : "light"} />`,
+        },
         {
           code: `export const A = ({ w }: { w: string }) => <div style={{ "--sidebar-width": w }} />`,
         },

@@ -407,6 +407,8 @@ export const noInlineStyles = {
       if (reader.staticStyles) {
         const css = cssTextOf(expr)
         if (css !== null) return judgeDeclarations(css, reportAt, component)
+      } else if (expr.type === "Literal" && typeof expr.value === "string") {
+        return
       }
       // Each branch is a style value of its own. The left of && is the
       // condition, not a value; both sides of || and ?? are values.
